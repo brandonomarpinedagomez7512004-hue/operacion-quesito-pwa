@@ -1,12 +1,18 @@
 // sw.js - Service Worker: precaché del App Shell + Cache First + Background Sync
 importScripts('https://cdn.jsdelivr.net/npm/idb@7/build/umd.js');
 
-const CACHE_NAME = 'quesito-shell-v5'; // Subimos a v5 para actualizar los archivos cacheados
+const CACHE_NAME = 'quesito-shell-v6'; // v6: agrega feed.js, firebase-config.js y el SDK de Firebase
 
 const IDB_CDN = 'https://cdn.jsdelivr.net/npm/idb@7/build/umd.js';
+// Scripts externos que la app necesita para abrir sin internet
+const CDN_ASSETS = [
+  IDB_CDN,
+  'https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js',
+  'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js'
+];
 
 const ASSETS = [
-  './', './index.html', './css/style.css', './js/app.js', './js/db.js', './manifest.json',
+  './', './index.html', './css/style.css', './js/app.js', './js/db.js', './js/feed.js', './js/firebase-config.js', './manifest.json',
   './images/logo.webp', './images/escenario.webp', './images/chetes.webp',
   './images/polvoron.webp', './images/lulu.webp', './images/icon-192.png', './images/icon-512.png'
 ];
@@ -14,7 +20,7 @@ const ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(c => c.addAll(ASSETS).then(() => c.add(IDB_CDN).catch(e => console.warn('SW: no se guardó idb', e.message))))
+      .then(c => c.addAll(ASSETS).then(() => Promise.all(CDN_ASSETS.map(u => c.add(u).catch(e => console.warn('SW: no se guardó', u, e.message))))))
       .then(() => self.skipWaiting())
   );
 });

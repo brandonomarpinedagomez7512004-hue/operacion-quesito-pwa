@@ -22,10 +22,33 @@
   <header class="barra-sup">
     <a class="marca" href="#home"><img src="images/icon-192.png" alt="" width="36" height="36"> Operación Quesito</a>
     <nav aria-label="Principal">
-      <a href="#home">Inicio</a><a href="#personajes">Personajes</a><a href="#historia">Historia</a><a href="#ranking">Ranking</a>
+      <a href="#home">Inicio</a><a href="#personajes">Personajes</a><a href="#historia">Historia</a><a href="#ranking">Ranking</a><a href="#comunidad">Comunidad</a>
     </nav>
   </header>
   <main id="app" aria-live="polite"></main>
+
+  <!-- Entregable 11: sección Comunidad con el feed en tiempo real (Firestore + onSnapshot) -->
+  <section id="seccion-feed" class="feed-seccion" hidden>
+    <h2>💬 Comunidad Quesito</h2>
+    <p class="texto">Publicaciones de los jugadores, en tiempo real.</p>
+    <button id="btn-nueva-publicacion" class="btn" type="button">✍️ Nueva publicación</button>
+    <p id="estado-feed" class="meta"></p>
+    <div id="feed" class="grid grid-r" aria-live="polite"></div>
+  </section>
+
+  <!-- Modal (ventana emergente) para crear una publicación -->
+  <dialog id="modal-post" class="modal" aria-labelledby="modal-titulo">
+    <form id="form-post" autocomplete="off">
+      <h3 id="modal-titulo">✍️ Nueva publicación</h3>
+      <label>Tu nombre<input id="post-autor" required maxlength="20"></label>
+      <label>Mensaje<textarea id="post-mensaje" required maxlength="200" placeholder="¡Cuéntale a la comunidad cómo te fue!"></textarea></label>
+      <p id="error-post" class="meta" role="alert"></p>
+      <div class="modal-acciones">
+        <button id="btn-cancelar-post" class="btn gris" type="button">Cancelar</button>
+        <button id="btn-publicar" class="btn" type="submit">Publicar</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Librería idb por CDN -->
   <script src="https://cdn.jsdelivr.net/npm/idb@7/build/umd.js"></script>
@@ -37,6 +60,7 @@
   <!-- Configuración de Firebase y scripts de la PWA -->
   <script src="js/firebase-config.js"></script>
   <script src="js/db.js"></script>
+  <script src="js/feed.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

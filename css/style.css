@@ -56,3 +56,21 @@ h1{font-size:30px}h2{font-size:27px}
 .form .btn{border:0;cursor:pointer;font:inherit;color:#fff}
 .borrar{border:0;background:transparent;font-size:20px;cursor:pointer;padding:6px;border-radius:10px}
 .borrar:hover,.borrar:focus-visible{background:var(--crema)}
+
+/* ---- Entregable 11: feed de Comunidad y modal de publicación ---- */
+#app[hidden],.feed-seccion[hidden]{display:none}
+.feed-seccion{max-width:1100px;margin:0 auto;padding:24px}
+.feed-seccion > .btn{max-width:360px;margin:0 auto 12px;border:0;cursor:pointer;font:inherit;color:#fff}
+.feed-seccion > .meta{text-align:center}
+.post h3{color:var(--cafe)}
+.post p{white-space:pre-line;overflow-wrap:anywhere}
+.modal{border:0;border-radius:20px;padding:24px;width:min(92vw,460px);background:var(--blanco);color:var(--cafe);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.modal::backdrop{background:rgba(93,64,55,.55)}
+.modal h3{margin:0 0 12px;font-size:22px}
+.modal label{display:block;margin-bottom:12px;font-weight:600}
+.modal input,.modal textarea{display:block;width:100%;margin-top:4px;padding:10px;border:2px solid var(--crema);border-radius:12px;font:inherit;color:var(--cafe);background:var(--fondo)}
+.modal textarea{min-height:90px;resize:vertical}
+.modal input:focus-visible,.modal textarea:focus-visible{outline:3px solid var(--naranja);outline-offset:1px}
+.modal-acciones{display:flex;gap:10px}
+.modal-acciones .btn{margin-top:6px;border:0;cursor:pointer;font:inherit;color:#fff}
+.btn.gris{background:var(--crema);color:var(--cafe)}

@@ -153,10 +153,20 @@ async function enviarAlServidor(partida) {
 
 function mostrar() {
   const ruta = location.hash.slice(1);
-  app.innerHTML = (pantallas[ruta] || pantallas.home)();
-  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + (pantallas[ruta] ? ruta : 'home')));
+  const seccionFeed = document.getElementById('seccion-feed');
+  const esComunidad = ruta === 'comunidad';
+
+  // Comunidad usa la sección #seccion-feed de index.html; las demás pantallas usan #app
+  app.hidden = esComunidad;
+  seccionFeed.hidden = !esComunidad;
+  if (esComunidad) app.innerHTML = '';
+  else app.innerHTML = (pantallas[ruta] || pantallas.home)();
+
+  const activa = esComunidad ? 'comunidad' : (pantallas[ruta] ? ruta : 'home');
+  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + activa));
   window.scrollTo(0, 0);
   if (ruta === 'ranking') iniciarRanking();
+  if (esComunidad) renderFeed();
 }
 window.addEventListener('hashchange', mostrar);
 mostrar();
