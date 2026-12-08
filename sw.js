@@ -1,18 +1,19 @@
 // sw.js - Service Worker: precaché del App Shell + Cache First + Background Sync
 importScripts('https://cdn.jsdelivr.net/npm/idb@7/build/umd.js');
 
-const CACHE_NAME = 'quesito-shell-v6'; // v6: agrega feed.js, firebase-config.js y el SDK de Firebase
+const CACHE_NAME = 'quesito-shell-v7'; // v7: agrega ranking-firebase.js y el SDK de Realtime Database
 
 const IDB_CDN = 'https://cdn.jsdelivr.net/npm/idb@7/build/umd.js';
 // Scripts externos que la app necesita para abrir sin internet
 const CDN_ASSETS = [
   IDB_CDN,
   'https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js',
-  'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js'
+  'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js',
+  'https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js'
 ];
 
 const ASSETS = [
-  './', './index.html', './css/style.css', './js/app.js', './js/db.js', './js/feed.js', './js/firebase-config.js', './manifest.json',
+  './', './index.html', './css/style.css', './js/app.js', './js/db.js', './js/feed.js', './js/firebase-config.js', './js/ranking-firebase.js', './manifest.json',
   './images/logo.webp', './images/escenario.webp', './images/chetes.webp',
   './images/polvoron.webp', './images/lulu.webp', './images/icon-192.png', './images/icon-512.png'
 ];

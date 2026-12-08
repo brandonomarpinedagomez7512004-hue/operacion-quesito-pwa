@@ -60,6 +60,7 @@ Para cumplir su misión, Chetes deberá saltar obstáculos, evitar enemigos y re
   ranking: () => `
     <h2>🏆 Ranking de jugadores</h2>
     <p class="texto">¡Los mejores recolectores de quesitos!</p>
+    <p id="estado-ranking" class="meta"></p>
     <form id="form-partida" class="card form" autocomplete="off">
       <h3>➕ Registrar partida</h3>
       <label>Jugador<input id="f-jugador" required maxlength="20"></label>
@@ -76,7 +77,7 @@ Para cumplir su misión, Chetes deberá saltar obstáculos, evitar enemigos y re
 async function cargarRanking() {
   const cont = document.getElementById('lista-ranking');
   if (!cont) return;
-  const lista = (await obtenerPartidas()).sort((a, b) => b.puntuacion - a.puntuacion); // Read
+  const lista = (await obtenerPartidas()).sort((a, b) => (b.puntuacion - a.puntuacion) || (a.tiempo - b.tiempo)); // Read: más puntos primero; si empatan, menos tiempo
   if (!lista.length) { cont.innerHTML = '<p class="texto">Aún no hay partidas guardadas.</p>'; return; }
   const medallas = ['🥇', '🥈', '🥉'];
   cont.innerHTML = lista.map((j, i) => `
@@ -85,7 +86,7 @@ async function cargarRanking() {
         <span class="medalla">${medallas[i] || (i + 1) + '.'}</span>
         <span class="jugador">${esc(j.jugador)}</span>
         <span class="pts">${Number(j.puntuacion)} pts</span>
-        <button class="borrar" data-id="${esc(j.id)}" aria-label="Borrar partida de ${esc(j.jugador)}">🗑️</button>
+        ${String(j.id).startsWith('fb_') ? '<span class="nube" title="Guardado en Firebase" aria-label="Guardado en Firebase">☁️</span>' : `<button class="borrar" data-id="${esc(j.id)}" aria-label="Borrar partida de ${esc(j.jugador)}">🗑️</button>`}
       </div>
       <div class="meta">Progreso: ${Number(j.progreso)}% · Tiempo: ${mmss(Number(j.tiempo))}</div>
       <div class="barra"><span style="width:${Number(j.progreso)}%"></span></div>
