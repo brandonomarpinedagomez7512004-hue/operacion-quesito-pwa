@@ -1,7 +1,7 @@
 // sw.js - Service Worker: precaché del App Shell + Cache First + Background Sync
 importScripts('https://cdn.jsdelivr.net/npm/idb@7/build/umd.js');
 
-const CACHE_NAME = 'quesito-shell-v7'; // v7: agrega ranking-firebase.js y el SDK de Realtime Database
+const CACHE_NAME = 'quesito-shell-v9'; // v9: envío con sesión anónima (reglas auth != null)
 
 const IDB_CDN = 'https://cdn.jsdelivr.net/npm/idb@7/build/umd.js';
 // Scripts externos que la app necesita para abrir sin internet
@@ -57,30 +57,45 @@ self.addEventListener('sync', event => {
   }
 });
 
+// Misma dirección que usa la app móvil y Unity (nodo "puntuaciones")
+const RANKING_API = 'https://operacion-quesito-default-rtdb.firebaseio.com/puntuaciones.json';
+// Las reglas exigen sesión (auth != null): entramos como usuario anónimo, igual que Unity
+const AUTH_API = 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaSyAj3PMd0DnYd_AJleCs24EcJiw5yKHS0MY';
+
 async function enviarPartidasEncoladas() {
-  try {
-    const db = await idb.openDB('quesito-db', 2);
-    const partidasPendientes = await db.getAll('sync-partidas');
+  const db = await idb.openDB('quesito-db', 2);
+  const pendientes = await db.getAll('sync-partidas');
+  console.log(`[SW] Procesando ${pendientes.length} partidas pendientes...`);
+  if (!pendientes.length) return;
 
-    console.log(`[SW] Procesando ${partidasPendientes.length} partidas pendientes...`);
+  // Una sola sesión anónima para todas las partidas de esta sincronización
+  const authRes = await fetch(AUTH_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ returnSecureToken: true })
+  });
+  if (!authRes.ok) throw new Error('Sesión anónima falló, HTTP ' + authRes.status);
+  const sesion = await authRes.json(); // { idToken, localId }
 
-    for (const partida of partidasPendientes) {
-      try {
-        // Simulación de llamada HTTP hacia el servidor / Firebase
-        console.log('[SW] Sincronizando partida con el servidor ->', partida.jugador, `${partida.puntuacion} pts`);
+  for (const partida of pendientes) {
+    const res = await fetch(RANKING_API + '?auth=' + sesion.idToken, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        nombre: String(partida.jugador).slice(0, 15),
+        totalCoin: partida.puntuacion,
+        progreso: partida.progreso,
+        tiempo: partida.tiempo,
+        fechaUtc: Date.now(),
+        jugadorId: sesion.localId
+      })
+    });
+    // Si falla lanzamos error: el navegador reintentará el sync más tarde
+    if (!res.ok) throw new Error('Firebase respondió HTTP ' + res.status);
 
-        // Una vez confirmado el envío, la eliminamos de la cola
-        const tx = db.transaction('sync-partidas', 'readwrite');
-        await tx.objectStore('sync-partidas').delete(partida.id);
-        await tx.done;
-        console.log(`[SW] Partida ${partida.id} sincronizada y eliminada de la cola.`);
-      } catch (errorEnvio) {
-        console.error('[SW] Error al enviar partida individual:', errorEnvio);
-        throw errorEnvio; // Permite que el navegador reintente después
-      }
-    }
-  } catch (error) {
-    console.error('[SW] Error general en el proceso de Background Sync:', error);
-    throw error;
+    // Confirmado: quitamos la partida de la cola y de la lista local (la versión de la nube llega sola al ranking)
+    await db.delete('sync-partidas', partida.id);
+    await db.delete('partidas', partida.id);
+    console.log(`[SW] Partida ${partida.id} enviada a Firebase y eliminada de la cola.`);
   }
 }

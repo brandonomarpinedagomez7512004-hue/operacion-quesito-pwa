@@ -12,6 +12,11 @@ const personajes = [
 
 const volver = ''; // la barra superior ya navega entre pantallas
 
+// Nodo "puntuaciones" de la Realtime Database (la MISMA donde guarda Unity y de donde lee la app móvil)
+const RANKING_API = 'https://operacion-quesito-default-rtdb.firebaseio.com/puntuaciones.json';
+// Las reglas de la base exigen sesión (auth != null), igual que Unity: entramos como usuario anónimo
+const AUTH_API = 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaSyAj3PMd0DnYd_AJleCs24EcJiw5yKHS0MY';
+
 const pantallas = {
   home: () => `
     <section class="hero">
@@ -63,7 +68,7 @@ Para cumplir su misión, Chetes deberá saltar obstáculos, evitar enemigos y re
     <p id="estado-ranking" class="meta"></p>
     <form id="form-partida" class="card form" autocomplete="off">
       <h3>➕ Registrar partida</h3>
-      <label>Jugador<input id="f-jugador" required maxlength="20"></label>
+      <label>Jugador<input id="f-jugador" required maxlength="15"></label>
       <label>Puntuación<input id="f-puntos" type="number" min="0" max="999999" required></label>
       <label>Progreso (%)<input id="f-progreso" type="number" min="0" max="100" required></label>
       <label>Tiempo (segundos)<input id="f-tiempo" type="number" min="0" max="86400" required></label>
@@ -86,7 +91,7 @@ async function cargarRanking() {
         <span class="medalla">${medallas[i] || (i + 1) + '.'}</span>
         <span class="jugador">${esc(j.jugador)}</span>
         <span class="pts">${Number(j.puntuacion)} pts</span>
-        ${String(j.id).startsWith('fb_') ? '<span class="nube" title="Guardado en Firebase" aria-label="Guardado en Firebase">☁️</span>' : `<button class="borrar" data-id="${esc(j.id)}" aria-label="Borrar partida de ${esc(j.jugador)}">🗑️</button>`}
+        ${String(j.id).startsWith('fb_') ? '<span class="nube" title="Guardado en Firebase" aria-label="Guardado en Firebase">☁️</span>' : `<span class="nube" title="Pendiente de enviar a Firebase" aria-label="Pendiente de enviar">⏳</span><button class="borrar" data-id="${esc(j.id)}" aria-label="Borrar partida de ${esc(j.jugador)}">🗑️</button>`}
       </div>
       <div class="meta">Progreso: ${Number(j.progreso)}% · Tiempo: ${mmss(Number(j.tiempo))}</div>
       <div class="barra"><span style="width:${Number(j.progreso)}%"></span></div>
@@ -95,18 +100,78 @@ async function cargarRanking() {
 
 function actualizarRed() {
   const el = document.getElementById('estado-red');
-  if (el) el.textContent = navigator.onLine ? '🟢 Con conexión' : '🔴 Sin conexión: las partidas se guardan en este dispositivo';
+  if (el) el.textContent = navigator.onLine ? '🟢 Con conexión' : '🔴 Sin conexión: las partidas se guardan en este dispositivo y se envían al volver el internet';
 }
-window.addEventListener('online', actualizarRed);
-window.addEventListener('offline', actualizarRed);
+
+// Mensaje debajo del formulario
+function mostrarMensajeForm(texto) {
+  const el = document.getElementById('estado-red');
+  if (el) el.textContent = texto;
+}
+
+// Inicia una sesión anónima en Firebase Authentication y devuelve el token y el id del usuario
+async function obtenerSesionAnonima() {
+  const res = await fetch(AUTH_API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ returnSecureToken: true })
+  });
+  if (!res.ok) throw new Error('Sesión anónima falló, HTTP ' + res.status);
+  const d = await res.json();
+  return { idToken: d.idToken, uid: d.localId };
+}
+
+// Convierte la partida de la PWA al formato que exigen las reglas (el mismo de Unity)
+function aFormatoUnity(p, uid) {
+  return {
+    nombre: p.jugador.slice(0, 15), // las reglas permiten máximo 15 letras
+    totalCoin: p.puntuacion,
+    progreso: p.progreso,
+    tiempo: p.tiempo,
+    fechaUtc: Date.now(),
+    jugadorId: uid
+  };
+}
+
+// Envía UNA partida a la Realtime Database por su API REST (igual que lee la app móvil). Lanza error si falla.
+async function enviarAlServidor(partida) {
+  const sesion = await obtenerSesionAnonima();
+  const res = await fetch(RANKING_API + '?auth=' + sesion.idToken, {
+    method: 'POST', // POST crea un registro nuevo con clave automática
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(aFormatoUnity(partida, sesion.uid))
+  });
+  if (!res.ok) throw new Error('Firebase respondió HTTP ' + res.status);
+  console.log('[API] Partida enviada a Firebase:', partida.jugador, partida.puntuacion);
+}
+
+// Solo para navegadores SIN Background Sync (ej. Safari): al volver el internet vaciamos la cola desde la página
+async function sincronizarPendientes() {
+  if ('SyncManager' in window || !navigator.onLine) return;
+  for (const p of await obtenerPartidasSincronizacion()) {
+    try {
+      await enviarAlServidor(p);
+      await borrarPartidaSincronizacion(p.id);
+      await eliminarPartida(p.id);
+    } catch (e) {
+      console.warn('[App] No se pudo sincronizar, se reintentará:', e);
+      return;
+    }
+  }
+  await cargarRanking();
+}
+window.addEventListener('online', sincronizarPendientes);
 
 function iniciarRanking() {
   cargarRanking();
   actualizarRed();
+  sincronizarPendientes();
+
   document.getElementById('form-partida').addEventListener('submit', async e => {
     e.preventDefault(); // evita recargar la página
+    const form = e.target;
     const partida = {
-      id: Date.now().toString(), // clave primaria única
+      id: Date.now().toString(), // clave local única (solo se usa si no hay internet)
       jugador: document.getElementById('f-jugador').value.trim(),
       puntuacion: Number(document.getElementById('f-puntos').value),
       progreso: Number(document.getElementById('f-progreso').value),
@@ -115,41 +180,48 @@ function iniciarRanking() {
     };
     if (!partida.jugador) return;
 
-    // 1. Guardamos localmente en el ranking para actualización visual inmediata
-    await guardarPartida(partida);
-    e.target.reset();
-    await cargarRanking();
+    let motivoFallo = '';
 
-    // 2. Verificamos soporte de Background Sync y Service Worker
+    // 1. CON internet: va directo a Firebase; el listener de ranking-firebase.js la dibuja sola (y la app móvil la ve en ≤15 s)
+    if (navigator.onLine) {
+      try {
+        await enviarAlServidor(partida);
+        form.reset();
+        mostrarMensajeForm('✅ Partida guardada en Firebase');
+        return;
+      } catch (error) {
+        motivoFallo = error.message;
+        console.warn('[App] Falló el envío, se guardará para reintentar:', error);
+      }
+    }
+
+    // 2. SIN internet (o si falló): guardamos local + cola y dejamos que Background Sync la envíe después
+    await guardarPartida(partida);
+    await guardarPartidaSincronizacion(partida);
+    form.reset();
+    await cargarRanking();
+    mostrarMensajeForm(motivoFallo
+      ? '⚠️ No se pudo enviar a Firebase (' + motivoFallo + '). Quedó pendiente y se reintentará.'
+      : '⏳ Sin conexión: la partida se enviará automáticamente al volver el internet');
+
     if ('serviceWorker' in navigator && 'SyncManager' in window) {
       try {
         const registration = await navigator.serviceWorker.ready;
-        // Guardamos en la cola temporal de IndexedDB
-        await guardarPartidaSincronizacion(partida);
-        // Registramos la etiqueta de sincronización
         await registration.sync.register('sync-nuevas-partidas');
         console.log('[App] Tarea de Background Sync registrada con éxito.');
       } catch (error) {
-        console.warn('[App] Error al registrar Sync, intentando envío normal:', error);
-        enviarAlServidor(partida);
+        console.warn('[App] No se pudo registrar Background Sync:', error);
       }
-    } else {
-      // Fallback para navegadores que no soportan SyncManager
-      enviarAlServidor(partida);
     }
   });
 
   document.getElementById('lista-ranking').addEventListener('click', async e => {
     const boton = e.target.closest('.borrar');
     if (!boton) return;
-    await eliminarPartida(boton.dataset.id); // Delete
+    await eliminarPartida(boton.dataset.id);              // Delete (solo partidas pendientes locales)
+    await borrarPartidaSincronizacion(boton.dataset.id);  // y las quitamos de la cola para que no se envíen
     await cargarRanking();
   });
-}
-
-async function enviarAlServidor(partida) {
-  // Simulación de envío a un endpoint backend o Firebase
-  console.log('[API] Enviando partida al servidor en tiempo real:', partida);
 }
 
 function mostrar() {
